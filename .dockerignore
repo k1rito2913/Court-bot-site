@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+packages/db/src/generated
+.env
+.git
+backups
+**/*.dump
+*.patch
+site/.next
+**/.env.*
+!.env.example

@@ -1,0 +1,163 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-court}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD обязателен}
+      POSTGRES_DB: ${POSTGRES_DB:-court_bot}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-court}"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  # Миграции перед стартом остальных. Стадия build, потому что там есть Prisma CLI
+  migrate:
+    build:
+      context: .
+      target: build
+    env_file: .env
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      API_HOST: 0.0.0.0
+      RENDER_SITE_URL: ${RENDER_SITE_URL:-http://site:3100}
+      SITE_HEALTH_URL: ${SITE_HEALTH_URL:-http://site:3100}
+    command: ["node", "apps/api/dist/src/index.js"]
+    # Только 127.0.0.1, снаружи через прокси с TLS. Без прокси (например, туннель) - API_BIND=0.0.0.0
+    ports:
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-3001}:3001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    labels:
+      autoheal: "true"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  bot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    command: ["node", "apps/bot/dist/src/index.js"]
+    healthcheck:
+      test: ["CMD", "node", "packages/db/dist/src/healthcheck.js", "bot", "90"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    labels:
+      autoheal: "true"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    command: ["node", "apps/worker/dist/src/index.js"]
+    healthcheck:
+      test: ["CMD", "node", "packages/db/dist/src/healthcheck.js", "worker", "90"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    labels:
+      autoheal: "true"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  site:
+    build:
+      context: .
+      dockerfile: site/Dockerfile
+      # Next.js считает адреса прокси при сборке
+      args:
+        PANEL_INTERNAL_URL: ${PANEL_INTERNAL_URL:-http://api:3001}
+        PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-}
+        CALENDAR_PUBLIC_URL: ${CALENDAR_PUBLIC_URL:-}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SITE_HOST: 0.0.0.0
+      RENDER_BROWSER_WS: ${RENDER_BROWSER_WS:-ws://render:3200/}
+      RENDER_BASE_URL: ${RENDER_BASE_URL:-http://site:3100}
+      # С песочницей Chromium в Docker не стартует (seccomp). Включать только вместе с профилем seccomp Playwright
+      RENDER_CHROMIUM_SANDBOX: ${RENDER_CHROMIUM_SANDBOX:-false}
+      PANEL_INTERNAL_URL: ${PANEL_INTERNAL_URL:-http://api:3001}
+    ports:
+      - "${SITE_BIND:-127.0.0.1}:${SITE_PORT:-3100}:3100"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/auth/login').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 40s
+      retries: 3
+    labels:
+      autoheal: "true"
+    networks: [default, render]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      render:
+        condition: service_started
+
+  # Браузер рендера без базы и секретов. Сеть render internal, видно только сайт
+  render:
+    build:
+      context: .
+      dockerfile: site/render.Dockerfile
+    restart: unless-stopped
+    init: true
+    # Chromium нужно больше стандартных 64 МБ
+    shm_size: "1gb"
+    networks: [render]
+
+  # Перезапускает unhealthy-контейнеры (сам Docker их только помечает). Нужен docker.sock, то есть по сути root.
+  # Включать явно: docker compose -f docker-compose.prod.yml --profile autoheal up -d
+  autoheal:
+    image: willfarrell/autoheal:1.2.0
+    profiles: ["autoheal"]
+    restart: unless-stopped
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: autoheal
+      AUTOHEAL_INTERVAL: 30
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+networks:
+  default:
+  render:
+    internal: true
+
+volumes:
+  pgdata:
+  redisdata:

@@ -1,0 +1,42 @@
+{
+  "name": "@court/ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Общая логика полей интерфейса панели и сайта: дата, редактор текста, подписант, очистка HTML, общая тема и настройки оформления для сайта, календаря и панели. Разметка остаётся в приложениях (Tailwind 4 в панели, 3 на сайте).",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./icons": {
+      "types": "./src/components/icons.tsx",
+      "default": "./src/components/icons.tsx"
+    },
+    "./avatar": {
+      "types": "./src/avatar.ts",
+      "default": "./src/avatar.ts"
+    },
+    "./user-chip": {
+      "types": "./src/components/UserChip.tsx",
+      "default": "./src/components/UserChip.tsx"
+    },
+    "./shared-prefs": {
+      "types": "./src/shared-prefs.ts",
+      "default": "./src/shared-prefs.ts"
+    },
+    "./favicon.ico": "./public/favicon.ico",
+    "./theme.css": "./styles/theme.css",
+    "./components.css": "./styles/components.css"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@court/core": "1.0.0",
+    "dompurify": "^3.4.17"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0"
+  }
+}

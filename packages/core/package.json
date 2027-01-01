@@ -1,0 +1,62 @@
+{
+  "name": "@court/core",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@court/parser": "1.0.0",
+    "@court/shared": "1.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "development": "./src/index.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./site-access": {
+      "types": "./src/site-access.ts",
+      "default": "./dist/src/site-access.js"
+    },
+    "./deputy-permissions": {
+      "types": "./src/deputy-permissions.ts",
+      "development": "./src/deputy-permissions.ts",
+      "default": "./dist/src/deputy-permissions.js"
+    },
+    "./rich-text": {
+      "types": "./src/rich-text.ts",
+      "development": "./src/rich-text.ts",
+      "default": "./dist/src/rich-text.js"
+    },
+    "./document-styles": {
+      "types": "./src/document-styles.ts",
+      "development": "./src/document-styles.ts",
+      "default": "./dist/src/document-styles.js"
+    },
+    "./docflow": {
+      "types": "./src/docflow.ts",
+      "development": "./src/docflow.ts",
+      "default": "./dist/src/docflow.js"
+    },
+    "./doc-sections": {
+      "types": "./src/doc-sections.ts",
+      "development": "./src/doc-sections.ts",
+      "default": "./dist/src/doc-sections.js"
+    },
+    "./sheet-layout": {
+      "types": "./src/sheet-layout.ts",
+      "development": "./src/sheet-layout.ts",
+      "default": "./dist/src/sheet-layout.js"
+    },
+    "./court-time": {
+      "types": "./src/court-time.ts",
+      "development": "./src/court-time.ts",
+      "default": "./dist/src/court-time.js"
+    },
+    "./blob-images": {
+      "types": "./src/blob-images.ts",
+      "development": "./src/blob-images.ts",
+      "default": "./dist/src/blob-images.js"
+    }
+  },
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts"
+}

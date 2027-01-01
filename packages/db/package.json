@@ -1,0 +1,31 @@
+{
+  "name": "@court/db",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@court/core": "1.0.0",
+    "@court/shared": "1.0.0",
+    "@prisma/adapter-pg": "^7.10.0",
+    "@prisma/client": "^7.10.0",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.8",
+    "@types/pg": "^8.23.1",
+    "prisma": "^7.10.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "development": "./src/index.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./client": {
+      "types": "./src/generated/client.ts",
+      "development": "./src/generated/client.ts",
+      "default": "./dist/src/generated/client.js"
+    }
+  },
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts"
+}

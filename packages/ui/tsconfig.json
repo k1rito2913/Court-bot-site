@@ -1,0 +1,19 @@
+{
+  "//": "Пакет без сборки: панель (Vite) и сайт (Next.js, transpilePackages) берут исходники. Здесь только проверка типов — с DOM, как у приложений.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "types": ["node"]
+  },
+  "include": ["src/**/*", "test/**/*"]
+}

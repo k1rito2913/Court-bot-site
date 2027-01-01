@@ -1,0 +1,51 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./packages/shared"
+    },
+    {
+      "path": "./packages/parser"
+    },
+    {
+      "path": "./packages/core"
+    },
+    {
+      "path": "./packages/notifications"
+    },
+    {
+      "path": "./packages/db"
+    },
+    {
+      "path": "./apps/bot"
+    },
+    {
+      "path": "./apps/worker"
+    },
+    {
+      "path": "./apps/api"
+    },
+    {
+      "path": "./apps/web"
+    }
+  ],
+  "compilerOptions": {
+    "paths": {
+      "@court/shared": [
+        "./packages/shared/src/index.ts"
+      ],
+      "@court/parser": [
+        "./packages/parser/src/index.ts"
+      ],
+      "@court/core": [
+        "./packages/core/src/index.ts"
+      ],
+      "@court/notifications": [
+        "./packages/notifications/src/index.ts"
+      ],
+      "@court/db": [
+        "./packages/db/src/index.ts"
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@court/api",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/src/index.js",
+  "scripts": {
+    "start": "node dist/src/index.js",
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": {
+    "@court/core": "1.0.0",
+    "@court/db": "1.0.0",
+    "@court/notifications": "1.0.0",
+    "@court/parser": "1.0.0",
+    "@court/shared": "1.0.0",
+    "@fastify/cookie": "^11.1.2",
+    "@fastify/cors": "^11.3.0",
+    "@fastify/static": "^10.1.3",
+    "fastify": "^5.12.5",
+    "zod": "^4.5.4"
+  }
+}

@@ -1,0 +1,92 @@
+/* Тёмная тема. */
+@theme {
+  --color-canvas: #141517;
+  --color-panel: #1b1c1f;
+  --color-inset: #222327;
+  --color-elevated: #2a2b30;
+  --color-hover: #34353b;
+
+  --color-rule: #2b2c30;
+  --color-rule-strong: #3b3c42;
+
+  --color-ink: #fafafa;
+  --color-muted: #b0b0b9;
+  --color-faint: #7d7d86;
+
+  --color-accent: #fafafa;
+  --color-accent-soft: #2a2b30;
+  --color-focus: #5c5d64;
+
+  --color-btn: #f4f4f5;
+  --color-btn-hover: #e4e4e7;
+  --color-btn-ink: #18181b;
+
+  --color-ok: #329551;
+  --color-ok-soft: #132720;
+  --color-warn: #fb923c;
+  --color-warn-soft: #271c14;
+  --color-danger: #f87171;
+  --color-danger-soft: #261919;
+  --color-info: #7ea6e8;
+
+  --color-gold: #d4b056;
+  --color-gold-soft: rgba(212, 176, 86, 0.14);
+  --color-gold-ink: #e3c274;
+
+  --color-overlay: rgba(0, 0, 0, 0.6);
+  --color-paper: #ffffff;
+  --color-board: #111216;
+}
+
+/* Тень через переменную. */
+@theme inline {
+  --shadow-panel: var(--panel-shadow);
+}
+
+:root {
+  color-scheme: dark;
+  --panel-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* Светлая тема. */
+[data-theme="light"] {
+  --color-canvas: #f5f5f3;
+  --color-panel: #ffffff;
+  --color-inset: #f0f0ee;
+  --color-elevated: #e4e4e1;
+  --color-hover: #d6d6d2;
+
+  --color-rule: #e2e2df;
+  --color-rule-strong: #c9c9c5;
+
+  --color-ink: #1a1a19;
+  --color-muted: #6b6b69;
+  --color-faint: #9a9a97;
+
+  --color-accent: #1a1a19;
+  --color-accent-soft: #e4e4e1;
+  --color-focus: #a9a9a5;
+
+  --color-btn: #1a1a19;
+  --color-btn-hover: #30302f;
+  --color-btn-ink: #ffffff;
+
+  --color-ok: #1f7a3d;
+  --color-ok-soft: #e3f3e8;
+  --color-warn: #b45309;
+  --color-warn-soft: #fbefe2;
+  --color-danger: #c62828;
+  --color-danger-soft: #fdecec;
+  --color-info: #2f5fb3;
+
+  --color-gold-soft: #fff8e4;
+  --color-gold-ink: #8a5a12;
+
+  --color-overlay: rgba(26, 26, 25, 0.45);
+
+  --panel-shadow: 0 2px 8px rgba(26, 26, 25, 0.06);
+
+  color-scheme: light;
+}
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));

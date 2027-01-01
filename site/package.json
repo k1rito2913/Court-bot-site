@@ -1,0 +1,61 @@
+{
+  "name": "@court/site",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Сайт судебной системы для состава суда. Рабочее пространство монорепозитория court-bot: общая БД, пакеты @court/*, состав, роли и обращения.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev --webpack -p 3100",
+    "build": "npm --prefix .. run build:packages && next build --webpack",
+    "start": "node scripts/start.cjs",
+    "render:install": "playwright install chromium",
+    "db:generate": "npm --prefix .. run db:generate",
+    "db:migrate": "npm --prefix .. run db:migrate",
+    "db:setup": "npm --prefix .. run db:migrate",
+    "setup": "npm --prefix .. run db:generate && npm --prefix .. run db:migrate",
+    "release": "npm run setup && npm --prefix .. run build:packages && next build --webpack",
+    "test": "tsx --test tests/signature.test.ts tests/access.test.ts tests/doc-content.test.ts tests/document-styles.test.ts tests/court-ops.test.ts tests/document-rules.test.ts tests/hearing-parties.test.ts tests/uploads-and-warrants.test.ts tests/security-and-dates.test.ts",
+    "test:api": "tsx --test --test-concurrency=1 tests/api/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "check:schema": "node scripts/check-schema.mjs",
+    "verify": "npm run check:schema && npm run typecheck && npm test",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@court/core": "1.0.0",
+    "@court/db": "1.0.0",
+    "@court/notifications": "1.0.0",
+    "@court/shared": "1.0.0",
+    "@court/ui": "1.0.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/montserrat": "^5.3.0",
+    "@fontsource/marck-script": "^5.3.0",
+    "@fontsource/pt-serif": "^5.3.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "@xyflow/react": "^12.12.0",
+    "next": "16.4.6",
+    "pg": "^8.23.1",
+    "playwright": "1.64.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sharp": "^0.35.5",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/node": "^22.20.2",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.4.6",
+    "postcss": "^8.5.30",
+    "prisma": "^7.10.1",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

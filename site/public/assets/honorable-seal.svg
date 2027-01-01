@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Honorable gold seal">
+  <defs>
+    <radialGradient id="gold" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#fff4c4"/>
+      <stop offset="42%" stop-color="#e0b84a"/>
+      <stop offset="100%" stop-color="#8a5a12"/>
+    </radialGradient>
+  </defs>
+  <circle cx="120" cy="120" r="118" fill="#6d470c"/>
+  <circle cx="120" cy="120" r="108" fill="url(#gold)"/>
+  <circle cx="120" cy="120" r="98" fill="none" stroke="#7a4e0d" stroke-width="3"/>
+  <circle cx="120" cy="120" r="86" fill="#fff8e4"/>
+  <circle cx="120" cy="120" r="86" fill="none" stroke="#c4922a" stroke-width="2"/>
+  <path d="M120 52 L128 88 H166 L136 108 L146 146 L120 124 L94 146 L104 108 L74 88 H112 Z" fill="#c4922a"/>
+  <path d="M88 150 L120 78 L152 150 Z" fill="none" stroke="#8a5a12" stroke-width="3"/>
+  <text x="120" y="178" text-anchor="middle" fill="#8a5a12" font-size="11" font-family="serif" letter-spacing="1.4">THE HONORABLE</text>
+  <text x="120" y="196" text-anchor="middle" fill="#b07a1c" font-size="9" font-family="serif" letter-spacing="1.6">SAN ANDREAS</text>
+</svg>

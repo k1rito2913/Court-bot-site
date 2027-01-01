@@ -1,0 +1,56 @@
+{
+  "name": "court-bot",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "site"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc --build",
+    "typecheck": "tsc -p tsconfig.check.json && tsc -p packages/ui && tsc -p apps/web",
+    "check:schema": "tsx scripts/check-schema.ts",
+    "check:stale": "tsx scripts/check-stale.ts",
+    "test": "node --test --test-concurrency=1 --import tsx packages/*/test/*.test.ts apps/*/test/*.test.ts",
+    "doctor": "tsx scripts/doctor.ts",
+    "discord:preview": "tsx --conditions=development scripts/discord-preview.ts",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:seed": "tsx packages/db/prisma/seed.ts",
+    "dev:bot": "tsx watch --conditions=development apps/bot/src/index.ts",
+    "dev:worker": "tsx watch --conditions=development apps/worker/src/index.ts",
+    "dev:api": "tsx watch --conditions=development apps/api/src/index.ts",
+    "dev:web": "npm run dev -w @court/web",
+    "start:bot": "node apps/bot/dist/src/index.js",
+    "start:worker": "node apps/worker/dist/src/index.js",
+    "clean": "rimraf --glob packages/*/dist apps/*/dist \"**/*.tsbuildinfo\"",
+    "test:integration": "tsx --test --conditions=development apps/worker/test/scenario.integration.ts",
+    "test:integration:setup": "tsx packages/db/scripts/apply-test-ddl.ts",
+    "build:web": "npm run build -w @court/web",
+    "build:core": "tsc --build packages/core",
+    "build:all": "npm run db:generate && tsc --build && npm run build:web && npm run build -w @court/site",
+    "start:api": "node apps/api/dist/src/index.js",
+    "test:auth": "tsx --test --conditions=development apps/api/test/auth-flow.test.ts",
+    "db:studio": "prisma studio",
+    "db:backup": "tsx scripts/db-backup.ts",
+    "db:restore": "tsx scripts/db-restore.ts",
+    "test:coverage": "node --test --experimental-test-coverage --test-concurrency=1 --import tsx packages/*/test/*.test.ts apps/*/test/*.test.ts",
+    "build:packages": "npm run db:generate && tsc --build packages/shared packages/parser packages/core packages/db packages/notifications",
+    "build:site": "npm run build -w @court/site",
+    "start:site": "npm start -w @court/site",
+    "lint": "npm run lint -w @court/web -- --max-warnings=0 && npm run lint -w @court/site -- --max-warnings=0",
+    "test:site": "npm test -w @court/site"
+  },
+  "devDependencies": {
+    "@types/node": "^26.4.1",
+    "dotenv": "^17.4.2",
+    "rimraf": "^6.1.3",
+    "tsx": "^4.23.13",
+    "typescript": "^5.9.3"
+  }
+}

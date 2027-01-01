@@ -1,0 +1,39 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: court_bot_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: court
+      POSTGRES_PASSWORD: court
+      POSTGRES_DB: court_bot
+    # Только локально, пароль тут дефолтный
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U court -d court_bot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: court_bot_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    # Redis без пароля, только локально
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
+  redisdata:

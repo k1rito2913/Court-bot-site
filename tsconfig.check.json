@@ -1,0 +1,31 @@
+{
+  "//": "Проверка типов без сборки (npm run typecheck): исходники, тесты и скрипты всех пакетов и приложений одной программой, ничего не пишет в dist. Модуль — preserve/bundler: тесты БД используют import.meta, а пакеты собираются как CommonJS (node16), где это ошибка TS1470. Настоящая сборка — tsc --build (npm run build).",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "noEmit": true,
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "types": ["node"]
+  },
+  "include": [
+    "packages/*/src/**/*",
+    "packages/*/test/**/*",
+    "packages/db/prisma/**/*.ts",
+    "packages/db/scripts/**/*",
+    "apps/api/src/**/*",
+    "apps/api/test/**/*",
+    "apps/bot/src/**/*",
+    "apps/bot/test/**/*",
+    "apps/worker/src/**/*",
+    "apps/worker/test/**/*",
+    "scripts/**/*",
+    "prisma.config.ts"
+  ],
+  "//exclude": "packages/ui — браузерный пакет (DOM, React): проверяется своим tsconfig в npm run typecheck",
+  "exclude": ["packages/ui/**/*"]
+}

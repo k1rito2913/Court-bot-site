@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+@import "@court/ui/theme.css";
+@import "@court/ui/components.css";
+
+@theme {
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+
+  /* Штрихи бегут от начала связи к концу — от родителя к потомку. */
+  @keyframes flow-dash {
+    from {
+      stroke-dashoffset: 22;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes state-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  /* Фокус. */
+  :focus-visible {
+    outline: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
+    outline-offset: 2px;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+}
+
+@layer components {
+  .page-shell {
+    @apply min-h-full px-[1.4rem] pb-10 pt-[1.35rem] max-lg:px-[.9rem] max-lg:pb-8 max-lg:pt-4;
+  }
+
+  /* Список и подробности. */
+  .split {
+    @apply grid min-h-[calc(100vh-56px)] bg-canvas max-lg:min-h-[auto];
+  }
+  .split-list {
+    @apply min-w-0 overflow-auto border-r border-r-rule bg-panel max-lg:max-h-[42vh] max-lg:border-b max-lg:border-r-0 max-lg:border-b-rule;
+  }
+  .split-inspect {
+    @apply min-w-0 overflow-auto bg-panel;
+  }
+
+
+  /* Лист документа. */
+  .document-page {
+    @apply break-after-page border-0 bg-paper font-sans text-[#14120f] lining-nums last:break-after-auto;
+  }
+}

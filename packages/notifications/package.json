@@ -1,0 +1,26 @@
+{
+  "name": "@court/notifications",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@court/core": "1.0.0",
+    "@court/db": "1.0.0",
+    "@court/shared": "1.0.0",
+    "@discordjs/rest": "^2.6.3",
+    "discord.js": "^14.29.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "development": "./src/index.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./discord-sync": {
+      "types": "./src/discord-sync.ts",
+      "development": "./src/discord-sync.ts",
+      "default": "./dist/src/discord-sync.js"
+    }
+  },
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts"
+}

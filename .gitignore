@@ -1,0 +1,36 @@
+# Зависимости.
+node_modules/
+
+# Сборки.
+dist/
+*.tsbuildinfo
+packages/db/src/generated/
+
+# Окружение.
+.env
+.env.*
+!.env.example
+
+# Бэкапы базы.
+backups/
+*.dump
+
+# Логи и отчёты тестов.
+*.log
+coverage/
+test-results/
+playwright-report/
+
+# Редакторы и система.
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Локальные файлы AI-инструментов.
+.claude/
+site/AGENTS.md
+site/CLAUDE.md
+
+# Прочее.
+*.patch

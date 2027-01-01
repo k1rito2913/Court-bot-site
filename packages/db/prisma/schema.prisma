@@ -1,0 +1,1701 @@
+// Схема данных.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+  moduleFormat = "cjs"
+}
+
+// Подключение через адаптер, строка для миграций в prisma.config.ts.
+datasource db {
+  provider = "postgresql"
+  schemas  = ["public", "users", "servers", "discord", "payments", "moderation", "admin", "site"]
+}
+
+enum ChannelKind {
+  TEXT
+  FORUM
+  @@schema("public")
+}
+
+enum StatKind {
+  NEUTRAL
+  ACCEPTED
+  RETURNED
+  RESOLVED
+  REJECTED
+  @@schema("public")
+}
+
+// Этап, к которому относится статус обращения.
+enum StatusStage {
+  NEW
+  IN_PROGRESS
+  DONE
+  @@schema("public")
+}
+
+enum ApprovalState {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  @@schema("public")
+}
+
+enum AccessRole {
+  DEVELOPER
+  LEADER
+  DEPUTY_LEADER
+  @@schema("public")
+}
+
+enum CaseProcessingState {
+  DISCOVERED
+  PROCESSED
+  UPDATED
+  ARCHIVED
+  @@schema("public")
+}
+
+enum AssignmentRole {
+  JUDGE
+  SECRETARY
+  ASSISTANT
+  OBSERVER
+  @@schema("public")
+}
+
+enum DeadlineState {
+  PENDING
+  COMPLETED
+  OVERDUE
+  CANCELLED
+  @@schema("public")
+}
+
+enum NotificationStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  SKIPPED
+  // Канал не указан: уйдёт, когда его укажут.
+  AWAITING_CHANNEL
+  @@schema("public")
+}
+
+enum ParserRunStatus {
+  QUEUED
+  RUNNING
+  SUCCESS
+  PARTIAL
+  FAILED
+  SKIPPED_LOCKED
+  @@schema("public")
+}
+
+enum ParticipantSide {
+  PLAINTIFF
+  DEFENDANT
+  PROSECUTOR
+  THIRD_PARTY
+  REPRESENTATIVE
+  OTHER
+  @@schema("public")
+}
+
+// Окружение.
+model Server {
+  id             String    @id @default(uuid()) @db.Uuid
+  discordGuildId String    @unique @map("discord_guild_id")
+  ownerDiscordId String?   @map("owner_discord_id")
+  name           String
+  iconUrl        String?   @map("icon_url")
+  locale         String    @default("ru")
+  timezone       String    @default("Europe/Moscow")
+  isActive       Boolean   @default(true) @map("is_active")
+  defaultDeadlineHours Int  @default(72) @map("default_deadline_hours")
+  deadlineWarningHours Int  @default(12) @map("deadline_warning_hours")
+  deadlineEscalationHours Int @default(24) @map("deadline_escalation_hours")
+  staleReminderHours Int @default(72) @map("stale_reminder_hours")
+  staleRepeatHours Int @default(24) @map("stale_repeat_hours")
+  allowAssignOutsideStaff Boolean @default(false) @map("allow_assign_outside_staff")
+  channelMoveLock Boolean @default(false) @map("channel_move_lock")
+  lockedCategoryIds String[] @default([]) @map("locked_category_ids")
+  settings       Json      @default("{}")
+  joinedAt       DateTime  @default(now()) @map("joined_at")
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  members              ServerMember[]
+  positions            Position[]
+  cases                Case[]
+  caseStatuses         CaseStatus[]
+  documentTypes        DocumentType[]
+  parserConfigs        ParserConfig[]
+  notifications        Notification[]
+  notificationSettings NotificationSetting[]
+  channelBindings      ChannelBinding[]
+  permissions          Permission[]
+  auditLogs            AuditLog[]
+  systemLogs           SystemLog[]
+  caseEvents           CaseEvent[]
+  deadlines            Deadline[]
+  roleBindings         RoleBinding[]
+  statusApprovals      StatusApproval[]
+  statsReports         StatsReport[]
+  financialOperations  FinancialOperation[]
+  rehabilitations      LegalRehabilitation[]
+  paroles              Parole[]
+  servicePrices        ServicePrice[]
+  bonusPayouts         BonusPayout[]
+  economySettings      EconomySettings?
+  discordArtifacts     DiscordArtifact[]
+  forms                Form[]
+
+  @@index([isActive])
+  @@map("servers")
+  @@schema("servers")
+}
+
+// Пользователь.
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  discordUserId  String   @unique @map("discord_user_id")
+  isLocalOnly    Boolean  @default(false) @map("is_local_only")
+  username       String
+  globalName     String?  @map("global_name")
+  avatarUrl      String?  @map("avatar_url")
+  isDeveloper    Boolean  @default(false) @map("is_developer")
+  lastLoginAt    DateTime? @map("last_login_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  memberships      ServerMember[]
+  permissions      Permission[]
+  sessions         Session[]
+  auditLogs        AuditLog[]
+  grantedPositions PositionMember[] @relation("PositionMemberAssignedBy")
+  grantedAssignments CaseAssignment[] @relation("AssignmentAssignedBy")
+  requestedApprovals StatusApproval[] @relation("ApprovalRequester")
+  decidedApprovals   StatusApproval[] @relation("ApprovalDecider")
+  publishedReports   StatsReport[]    @relation("ReportPublisher")
+  mutedCases         Case[]           @relation("CaseReminderMuter")
+  createdOperations  FinancialOperation[] @relation("FinancialOperationCreatedBy")
+  reversedOperations FinancialOperation[] @relation("FinancialOperationReversedBy")
+  createdPrices      ServicePrice[]
+  createdBonusPayouts BonusPayout[]
+  issuedBonusShares   BonusShare[]
+  updatedEconomySettings EconomySettings[]
+  formResponses      FormResponse[]
+
+  @@index([username])
+  @@map("users")
+  @@schema("users")
+}
+
+model ServerMember {
+  id         String    @id @default(uuid()) @db.Uuid
+  serverId   String    @map("server_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  displayName String?  @map("display_name")
+  forumUsername String? @map("forum_username")
+  isActive   Boolean   @default(true) @map("is_active")
+  isDismissed Boolean  @default(false) @map("is_dismissed")
+  deletedAt  DateTime? @map("deleted_at")
+  joinedAt   DateTime  @default(now()) @map("joined_at")
+  leftAt     DateTime? @map("left_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  server           Server           @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  passportNumber   String?  @map("passport_number")
+
+  positionMembers  PositionMember[]
+  assignments      CaseAssignment[]
+  deadlines        Deadline[]
+  authoredMessages CaseMessage[]
+  financialOperations FinancialOperation[]
+  rehabilitations     LegalRehabilitation[]
+  paroles             Parole[]
+  bonusShares         BonusShare[]
+
+  @@unique([serverId, userId])
+  @@unique([serverId, forumUsername])
+  @@index([serverId, isActive])
+  @@map("server_members")
+  @@schema("servers")
+}
+
+// Должность.
+model Position {
+  id          String    @id @default(uuid()) @db.Uuid
+  serverId    String    @map("server_id") @db.Uuid
+  name        String
+  description String?
+  sortOrder   Int       @default(0) @map("sort_order")
+  displayOptions Json   @default("{}") @map("display_options")
+  discordRoleId String? @map("discord_role_id")
+  isActive    Boolean   @default(true) @map("is_active")
+  deletedAt   DateTime? @map("deleted_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  server  Server           @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  members PositionMember[]
+
+  @@index([serverId, sortOrder])
+  @@map("positions")
+  @@schema("servers")
+}
+
+model PositionMember {
+  id           String   @id @default(uuid()) @db.Uuid
+  positionId   String   @map("position_id") @db.Uuid
+  memberId     String   @map("member_id") @db.Uuid
+  sortOrder    Int      @default(0) @map("sort_order")
+  assignedById String?  @map("assigned_by_id") @db.Uuid
+  assignedAt   DateTime @default(now()) @map("assigned_at")
+  removedAt    DateTime? @map("removed_at")
+
+  position   Position     @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  member     ServerMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  assignedBy User?        @relation("PositionMemberAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@unique([positionId, memberId])
+  @@index([memberId, removedAt])
+  @@map("position_members")
+  @@schema("servers")
+}
+
+model CaseStatus {
+  id         String    @id @default(uuid()) @db.Uuid
+  serverId   String    @map("server_id") @db.Uuid
+  name       String
+  color      String    @default("5865F2")
+  sortOrder  Int       @default(0) @map("sort_order")
+  isDefault  Boolean   @default(false) @map("is_default")
+  isTerminal Boolean   @default(false) @map("is_terminal")
+  isArchived Boolean   @default(false) @map("is_archived")
+  requiresApproval Boolean @default(false) @map("requires_approval")
+  statKind   StatKind  @default(NEUTRAL) @map("stat_kind")
+  stage      StatusStage @default(IN_PROGRESS)
+  pingRoleIds Json     @default("[]") @map("ping_role_ids")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  server    Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  cases     Case[]
+  approvals StatusApproval[]
+
+  @@index([serverId, sortOrder])
+  @@map("case_statuses")
+  @@schema("moderation")
+}
+
+// Типы документов.
+model DocumentType {
+  id        String   @id @default(uuid()) @db.Uuid
+  serverId  String?  @map("server_id") @db.Uuid
+  key       String
+  name      String
+  color     String   @default("99AAB5")
+  patterns  Json     @default("[]")
+  priority  Int      @default(100)
+  startsDeadline Boolean @default(false) @map("starts_deadline")
+  closesDeadline Boolean @default(false) @map("closes_deadline")
+  isSystem  Boolean  @default(false) @map("is_system")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  server   Server?       @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  messages CaseMessage[]
+
+  // Для глобальных типов есть частичный индекс в миграции.
+  @@unique([serverId, key])
+  @@index([priority])
+  @@map("document_types")
+  @@schema("moderation")
+}
+
+// Заявка на решение.
+model StatusApproval {
+  id         String        @id @default(uuid()) @db.Uuid
+  serverId   String        @map("server_id") @db.Uuid
+  caseId     String        @map("case_id") @db.Uuid
+  statusId   String        @map("status_id") @db.Uuid
+  state      ApprovalState @default(PENDING)
+  requestedById String     @map("requested_by_id") @db.Uuid
+  decidedById   String?    @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime?  @map("decided_at")
+  channelId  String?       @map("channel_id")
+  messageId  String?       @map("message_id")
+  createdAt  DateTime      @default(now()) @map("created_at")
+
+  server      Server     @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  case        Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  status      CaseStatus @relation(fields: [statusId], references: [id], onDelete: Cascade)
+  requestedBy User       @relation("ApprovalRequester", fields: [requestedById], references: [id])
+  decidedBy   User?      @relation("ApprovalDecider", fields: [decidedById], references: [id])
+
+  @@index([serverId, state])
+  @@index([caseId, state])
+  @@map("status_approvals")
+  @@schema("moderation")
+}
+
+// Роли Discord.
+model RoleBinding {
+  id        String   @id @default(uuid()) @db.Uuid
+  serverId  String   @map("server_id") @db.Uuid
+  key       String
+  roleIds   String[] @map("role_ids")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@unique([serverId, key])
+  @@map("role_bindings")
+  @@schema("discord")
+}
+
+// Опубликованный отчёт.
+model StatsReport {
+  id          String   @id @default(uuid()) @db.Uuid
+  serverId    String   @map("server_id") @db.Uuid
+  slug        String   @unique
+  title       String
+  periodFrom  DateTime @map("period_from")
+  periodTo    DateTime @map("period_to")
+  payload     Json
+  publishedAt DateTime @default(now()) @map("published_at")
+  publishedById String @map("published_by_id") @db.Uuid
+  unpublishedAt DateTime? @map("unpublished_at")
+
+  server      Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  publishedBy User   @relation("ReportPublisher", fields: [publishedById], references: [id])
+
+  @@index([serverId, publishedAt])
+  @@map("stats_reports")
+  @@schema("moderation")
+}
+
+model Case {
+  id             String   @id @default(uuid()) @db.Uuid
+  serverId       String   @map("server_id") @db.Uuid
+  externalId     String   @map("external_id")
+  url            String
+  title          String
+  statusId       String?  @map("status_id") @db.Uuid
+  parserConfigId String?  @map("parser_config_id") @db.Uuid
+  listedAsCase   Boolean  @default(true) @map("listed_as_case")
+
+  authorExternalName String? @map("author_external_name")
+
+  sourceCreatedAt   DateTime? @map("source_created_at")
+  discoveredAt      DateTime  @default(now()) @map("discovered_at")
+  lastActivityAt    DateTime? @map("last_activity_at")
+  lastJudgeReplyAt  DateTime? @map("last_judge_reply_at")
+  lastPartyMessageAt DateTime? @map("last_party_message_at")
+
+  processingState CaseProcessingState @default(DISCOVERED) @map("processing_state")
+  lastSeenMessageExternalId String? @map("last_seen_message_external_id")
+  lastSeenPage    Int?     @map("last_seen_page")
+  repliesCount    Int      @default(0) @map("replies_count")
+
+  isOverdue       Boolean  @default(false) @map("is_overdue")
+
+  statusChangedAt   DateTime? @map("status_changed_at")
+  staleRemindedAt   DateTime? @map("stale_reminded_at")
+  remindersMutedUntil DateTime? @map("reminders_muted_until")
+  remindersMutedAt    DateTime? @map("reminders_muted_at")
+  remindersMuteMinutes Int?     @map("reminders_mute_minutes")
+  remindersMutedById  String?   @map("reminders_muted_by_id") @db.Uuid
+
+  embedChannelId  String?  @map("embed_channel_id")
+  embedMessageId  String?  @map("embed_message_id")
+  isCollegial     Boolean  @default(false) @map("is_collegial")
+  hearingAt       DateTime? @map("hearing_at")
+  hearingPlace    String?   @map("hearing_place")
+  hearingIsOpen   Boolean   @default(true) @map("hearing_is_open")
+  hearingCardChannelId   String? @map("hearing_card_channel_id")
+  hearingCardMessageId   String? @map("hearing_card_message_id")
+  hearingNoticeChannelId String? @map("hearing_notice_channel_id")
+  hearingNoticeMessageId String? @map("hearing_notice_message_id")
+  assignmentChannelId String? @map("assignment_channel_id")
+  assignmentMessageId String? @map("assignment_message_id")
+  cardSuppressed  Boolean  @default(false) @map("card_suppressed")
+
+  archivedAt      DateTime? @map("archived_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  server       Server            @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  status       CaseStatus?       @relation(fields: [statusId], references: [id], onDelete: SetNull)
+  parserConfig ParserConfig?     @relation(fields: [parserConfigId], references: [id], onDelete: SetNull)
+  assignments  CaseAssignment[]
+  financialOperations FinancialOperation[]
+  participants CaseParticipant[]
+  messages     CaseMessage[]
+  events       CaseEvent[]
+  deadlines    Deadline[]
+  approvals    StatusApproval[]
+  remindersMutedBy User?        @relation("CaseReminderMuter", fields: [remindersMutedById], references: [id], onDelete: SetNull)
+
+  @@unique([serverId, externalId])
+  @@unique([serverId, url])
+  @@index([assignmentChannelId])
+  @@index([serverId, statusId])
+  @@index([serverId, processingState])
+  @@index([serverId, isOverdue])
+  @@index([serverId, lastActivityAt])
+  @@index([serverId, discoveredAt])
+  @@map("cases")
+  @@schema("moderation")
+}
+
+// Назначение на иск.
+model CaseAssignment {
+  id           String         @id @default(uuid()) @db.Uuid
+  caseId       String         @map("case_id") @db.Uuid
+  memberId     String         @map("member_id") @db.Uuid
+  role         AssignmentRole @default(JUDGE)
+  isPresiding  Boolean        @default(false) @map("is_presiding")
+  // NULL у снятых, чтобы UNIQUE пускал историю.
+  activeFlag   Boolean?       @default(true) @map("active_flag")
+  assignedAt   DateTime       @default(now()) @map("assigned_at")
+  unassignedAt DateTime?      @map("unassigned_at")
+  assignedById String?        @map("assigned_by_id") @db.Uuid
+  reason       String?
+
+  case       Case         @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  member     ServerMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  assignedBy User?        @relation("AssignmentAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@unique([caseId, memberId, role, activeFlag])
+  @@index([caseId])
+  @@index([memberId, activeFlag])
+  @@map("case_assignments")
+  @@schema("moderation")
+}
+
+// Участник процесса.
+model CaseParticipant {
+  id           String          @id @default(uuid()) @db.Uuid
+  caseId       String          @map("case_id") @db.Uuid
+  externalName String          @map("external_name")
+  externalId   String?         @map("external_id")
+  discordUserId String?        @map("discord_user_id")
+  side         ParticipantSide @default(OTHER)
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  case     Case          @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  messages CaseMessage[]
+
+  @@unique([caseId, externalName, side])
+  @@index([caseId])
+  @@map("case_participants")
+  @@schema("moderation")
+}
+
+model CaseMessage {
+  id             String    @id @default(uuid()) @db.Uuid
+  caseId         String    @map("case_id") @db.Uuid
+  externalId     String    @map("external_id")
+  url            String?
+  authorExternalId   String? @map("author_external_id")
+  authorExternalName String  @map("author_external_name")
+  participantId  String?   @map("participant_id") @db.Uuid
+  authorMemberId String?   @map("author_member_id") @db.Uuid
+  documentTypeId String?   @map("document_type_id") @db.Uuid
+  content        String    @db.Text
+  hasAttachment  Boolean   @default(false) @map("has_attachment")
+  attachments    Json      @default("[]")
+  postedAt       DateTime  @map("posted_at")
+  discoveredAt   DateTime  @default(now()) @map("discovered_at")
+  pageNumber     Int?      @map("page_number")
+
+  case          Case             @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  participant   CaseParticipant? @relation(fields: [participantId], references: [id], onDelete: SetNull)
+  authorMember  ServerMember?    @relation(fields: [authorMemberId], references: [id], onDelete: SetNull)
+  documentType  DocumentType?    @relation(fields: [documentTypeId], references: [id], onDelete: SetNull)
+  events        CaseEvent[]
+  closedDeadlines Deadline[]     @relation("DeadlineCompletedByMessage")
+
+  @@unique([caseId, externalId])
+  @@index([caseId, postedAt])
+  @@index([documentTypeId])
+  @@index([authorMemberId])
+  @@map("case_messages")
+  @@schema("moderation")
+}
+
+model CaseEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  serverId   String   @map("server_id") @db.Uuid
+  caseId     String   @map("case_id") @db.Uuid
+  type       String
+  idempotencyKey String @map("idempotency_key")
+  payload    Json     @default("{}")
+  actorUserId String? @map("actor_user_id") @db.Uuid
+  sourceMessageId String? @map("source_message_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  server        Server       @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  case          Case         @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  sourceMessage CaseMessage? @relation(fields: [sourceMessageId], references: [id], onDelete: SetNull)
+  deadlines     Deadline[]   @relation("DeadlineTriggerEvent")
+
+  @@unique([serverId, idempotencyKey])
+  @@index([caseId, createdAt])
+  @@index([serverId, type, createdAt])
+  @@map("case_events")
+  @@schema("moderation")
+}
+
+model Deadline {
+  id             String        @id @default(uuid()) @db.Uuid
+  serverId       String        @map("server_id") @db.Uuid
+  caseId         String        @map("case_id") @db.Uuid
+  triggerEventId String?       @map("trigger_event_id") @db.Uuid
+  responsibleMemberId String?  @map("responsible_member_id") @db.Uuid
+  expectedAction String        @map("expected_action")
+  startedAt      DateTime      @map("started_at")
+  dueAt          DateTime      @map("due_at")
+  completedAt    DateTime?     @map("completed_at")
+  completedByMessageId String? @map("completed_by_message_id") @db.Uuid
+  state          DeadlineState @default(PENDING)
+  escalationLevel Int          @default(0) @map("escalation_level")
+  notifiedAt     DateTime?     @map("notified_at")
+  cancelReason   String?       @map("cancel_reason")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  server       Server        @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  case         Case          @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  triggerEvent CaseEvent?    @relation("DeadlineTriggerEvent", fields: [triggerEventId], references: [id], onDelete: SetNull)
+  responsible  ServerMember? @relation(fields: [responsibleMemberId], references: [id], onDelete: SetNull)
+  completedBy  CaseMessage?  @relation("DeadlineCompletedByMessage", fields: [completedByMessageId], references: [id], onDelete: SetNull)
+
+  @@unique([caseId, triggerEventId, expectedAction])
+  @@index([state, dueAt])
+  @@index([serverId, state])
+  @@index([responsibleMemberId, state])
+  @@map("deadlines")
+  @@schema("moderation")
+}
+
+model NotificationSetting {
+  id            String   @id @default(uuid()) @db.Uuid
+  serverId      String   @map("server_id") @db.Uuid
+  eventType     String   @map("event_type")
+  channelId     String?  @map("channel_id")
+  channelKind   ChannelKind @default(TEXT) @map("channel_kind")
+  isEnabled     Boolean  @default(true) @map("is_enabled")
+  mentions      Json     @default("[]")
+  // Вебхук вместо бота и свой текст вместо стандартной строки.
+  webhookUrl    String?  @map("webhook_url")
+  text          String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@unique([serverId, eventType])
+  @@map("notification_settings")
+  @@schema("discord")
+}
+
+// Каналы Discord.
+model ChannelBinding {
+  id        String   @id @default(uuid()) @db.Uuid
+  serverId  String   @map("server_id") @db.Uuid
+  key       String
+  // Пусто, когда привязка работает через вебхук.
+  channelId String?  @map("channel_id")
+  channelKind ChannelKind @default(TEXT) @map("channel_kind")
+  webhookUrl String? @map("webhook_url")
+  messageId String?  @map("message_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@unique([serverId, key])
+  @@map("channel_bindings")
+  @@schema("discord")
+}
+
+// Outbox уведомлений.
+model Notification {
+  id          String             @id @default(uuid()) @db.Uuid
+  serverId    String             @map("server_id") @db.Uuid
+  eventType   String             @map("event_type")
+  dedupeKey   String             @map("dedupe_key")
+  channelId   String?            @map("channel_id")
+  payload     Json               @default("{}")
+  status      NotificationStatus @default(PENDING)
+  attempts    Int                @default(0)
+  lastError   String?            @map("last_error")
+  discordMessageId String?       @map("discord_message_id")
+  scheduledFor DateTime          @default(now()) @map("scheduled_for")
+  processingAt DateTime?         @map("processing_at")
+  sentAt      DateTime?          @map("sent_at")
+  failedAt    DateTime?          @map("failed_at")
+  correlationId String?          @map("correlation_id")
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@unique([serverId, dedupeKey])
+  @@index([status, scheduledFor])
+  @@index([status, processingAt])
+  @@map("notifications")
+  @@schema("discord")
+}
+
+model ParserConfig {
+  id            String   @id @default(uuid()) @db.Uuid
+  serverId      String   @map("server_id") @db.Uuid
+  name          String
+  adapter       String   @default("xenforo-html")
+  baseUrl       String   @map("base_url")
+  sectionUrl    String   @map("section_url")
+  intervalSeconds Int    @default(300) @map("interval_seconds")
+  isEnabled     Boolean  @default(false) @map("is_enabled")
+  selectors     Json     @default("{}")
+  requestTimeoutMs Int   @default(15000) @map("request_timeout_ms")
+  maxPages      Int      @default(3) @map("max_pages")
+  includeSticky Boolean  @default(true) @map("include_sticky")
+  addToCases    Boolean  @default(true) @map("add_to_cases")
+  // Вкладка «Обращений» («инстанция»). Пусто — вкладка с названием раздела.
+  instance      String?
+  // Сообщать о новой теме в канал: свой канал раздела или общий из настроек уведомлений.
+  notifyEnabled Boolean  @default(true) @map("notify_enabled")
+  notifyChannelId String? @map("notify_channel_id")
+  // Вебхук вместо канала бота и свой текст сообщения.
+  notifyWebhookUrl String? @map("notify_webhook_url")
+  notifyText      String? @map("notify_text")
+  // Форум-канал Discord, где на каждую новую тему создаётся публикация.
+  forumChannelId String? @map("forum_channel_id")
+  forumWebhookUrl String? @map("forum_webhook_url")
+  forumText       String? @map("forum_text")
+  forumMentions   Json    @default("[]") @map("forum_mentions")
+  notifyMentions  Json    @default("[]") @map("notify_mentions")
+  displayName     String? @map("display_name")
+  threadMaxPages Int     @default(3) @map("thread_max_pages")
+  userAgent     String?  @map("user_agent")
+
+  lastRunAt        DateTime? @map("last_run_at")
+  lastSuccessAt    DateTime? @map("last_success_at")
+  lastErrorAt      DateTime? @map("last_error_at")
+  lastError        String?   @map("last_error")
+  consecutiveFailures Int    @default(0) @map("consecutive_failures")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  server Server      @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  runs   ParserRun[]
+  cases  Case[]
+
+  @@unique([serverId, name])
+  @@unique([serverId, sectionUrl])
+  @@index([isEnabled])
+  @@map("parser_configs")
+  @@schema("moderation")
+}
+
+model ParserRun {
+  id             String          @id @default(uuid()) @db.Uuid
+  parserConfigId String          @map("parser_config_id") @db.Uuid
+  status         ParserRunStatus @default(RUNNING)
+  startedAt      DateTime        @default(now()) @map("started_at")
+  finishedAt     DateTime?       @map("finished_at")
+  durationMs     Int?            @map("duration_ms")
+  topicsFound    Int             @default(0) @map("topics_found")
+  topicsNew      Int             @default(0) @map("topics_new")
+  topicsSkipped  Int             @default(0) @map("topics_skipped")
+  messagesNew    Int             @default(0) @map("messages_new")
+  errorText      String?         @map("error_text")
+  isManual       Boolean         @default(false) @map("is_manual")
+  triggeredById  String?         @map("triggered_by_id") @db.Uuid
+
+  parserConfig ParserConfig @relation(fields: [parserConfigId], references: [id], onDelete: Cascade)
+
+  @@index([parserConfigId, startedAt])
+  @@index([status])
+  @@map("parser_runs")
+  @@schema("moderation")
+}
+
+model Permission {
+  id        String     @id @default(uuid()) @db.Uuid
+  serverId  String     @map("server_id") @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  role      AccessRole
+  scopes    Json       @default("[]")
+  grantedAt DateTime   @default(now()) @map("granted_at")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([serverId, userId])
+  @@index([userId])
+  @@map("permissions")
+  @@schema("admin")
+}
+
+// Сессии.
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  userAgent String?  @map("user_agent")
+  ipAddress String?  @map("ip_address")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+  @@schema("users")
+}
+
+// Локи джоб.
+model JobLock {
+  id         String   @id @default(uuid()) @db.Uuid
+  key        String   @unique
+  ownerId    String   @map("owner_id")
+  lockedAt   DateTime @default(now()) @map("locked_at")
+  expiresAt  DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("job_locks")
+  @@schema("admin")
+}
+
+// Heartbeat процессов.
+model ServiceHeartbeat {
+  service    String    @id
+  instance   String    @default("")
+  startedAt  DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  stoppedAt  DateTime? @map("stopped_at") @db.Timestamptz(3)
+  details    Json      @default("{}")
+
+  @@map("service_heartbeats")
+  @@schema("admin")
+}
+
+// Журнал системы.
+model SystemLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  serverId  String?  @map("server_id") @db.Uuid
+  level     String
+  source    String
+  message   String
+  context   Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  server Server? @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([level, createdAt])
+  @@index([serverId, createdAt])
+  @@map("system_logs")
+  @@schema("admin")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  serverId  String?  @map("server_id") @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  summary   String?
+  actorRole String?  @map("actor_role")
+  origin    String   @default("panel")
+  before    Json?
+  after     Json?
+  ipAddress String?  @map("ip_address")
+  editedAt  DateTime? @map("edited_at")
+  editedById String? @map("edited_by_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  server Server? @relation(fields: [serverId], references: [id], onDelete: SetNull)
+  actor  User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([serverId, createdAt])
+  @@index([entity, entityId])
+  @@index([actorId, createdAt])
+  // Частичный индекс по after->>'revertOf' есть в миграции.
+  @@index([createdAt])
+  @@map("audit_logs")
+  @@schema("admin")
+}
+
+// Экономика.
+
+enum FinancialOperationType {
+  LEGAL_REHABILITATION
+  PAROLE
+  CLAIM
+  BONUS
+  ADJUSTMENT
+  @@schema("public")
+}
+
+enum FinancialOperationStatus {
+  POSTED
+  REVERSED
+  @@schema("public")
+}
+
+// Финансовая операция.
+model FinancialOperation {
+  id       String                   @id @default(uuid()) @db.Uuid
+  serverId String                   @map("server_id") @db.Uuid
+  type     FinancialOperationType
+  status   FinancialOperationStatus @default(POSTED)
+
+  memberId String? @map("member_id") @db.Uuid
+
+  amountTotal        Decimal @map("amount_total") @db.Decimal(14, 2)
+  amountOrganization Decimal @default(0) @map("amount_organization") @db.Decimal(14, 2)
+  amountEmployee     Decimal @default(0) @map("amount_employee") @db.Decimal(14, 2)
+  organizationPercent Decimal @default(0) @map("organization_percent") @db.Decimal(5, 2)
+  currency            String  @default("USD")
+
+  source String @default("discord")
+
+  /**
+   * Идемпотентный ключ ( §14, §18).
+   *
+   * Формируется из природы события, а не из времени: "claim:{caseId}",
+   * "rehab:{rehabilitationId}", "parole:{paroleId}", "bonus:{payoutId}:{memberId}".
+   * Уникальный индекс по (server_id, idempotency_key) — единственная
+   * настоящая защита от повторного начисления: проверка в коде проигрывает
+   * гонке двух параллельных запросов, ограничение БД — нет.
+   */
+  idempotencyKey String @map("idempotency_key")
+
+  caseId             String? @map("case_id") @db.Uuid
+  rehabilitationId   String? @map("rehabilitation_id") @db.Uuid
+  paroleId           String? @map("parole_id") @db.Uuid
+  bonusPayoutId      String? @map("bonus_payout_id") @db.Uuid
+
+  discordChannelId String? @map("discord_channel_id")
+  discordMessageId String? @map("discord_message_id")
+
+  comment      String?
+  createdById  String?   @map("created_by_id") @db.Uuid
+  reversedAt   DateTime? @map("reversed_at")
+  reversedById String?   @map("reversed_by_id") @db.Uuid
+  reversedReason String? @map("reversed_reason")
+
+  occurredAt DateTime @default(now()) @map("occurred_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  server         Server              @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  member         ServerMember?       @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  case           Case?               @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  rehabilitation LegalRehabilitation? @relation(fields: [rehabilitationId], references: [id], onDelete: SetNull)
+  parole         Parole?             @relation(fields: [paroleId], references: [id], onDelete: SetNull)
+  bonusPayout    BonusPayout?        @relation(fields: [bonusPayoutId], references: [id], onDelete: SetNull)
+  createdBy      User?               @relation("FinancialOperationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  reversedBy     User?               @relation("FinancialOperationReversedBy", fields: [reversedById], references: [id], onDelete: SetNull)
+
+  // Защита от двойного начисления.
+  @@unique([serverId, idempotencyKey])
+  @@index([serverId, occurredAt])
+  @@index([serverId, type, occurredAt])
+  @@index([memberId, occurredAt])
+  @@index([caseId])
+  @@map("financial_operations")
+  @@schema("payments")
+}
+
+model LegalRehabilitation {
+  id       String @id @default(uuid()) @db.Uuid
+  serverId String @map("server_id") @db.Uuid
+
+  memberId String @map("member_id") @db.Uuid
+  employeeNickname String @map("employee_nickname")
+
+  subjectNickname String  @map("subject_nickname")
+  subjectPassport String? @map("subject_passport")
+  applicationNumber String? @map("application_number")
+
+  amount   Decimal @db.Decimal(14, 2)
+  currency String  @default("USD")
+
+  /**
+   * Ключ исходного Discord-взаимодействия ( §12.10).
+   *
+   * Discord повторяет доставку interaction при сетевых сбоях. Уникальный
+   * индекс превращает повтор в отказ вставки, а не во вторую заявку
+   * и второе начисление.
+   */
+  documentUrl String? @map("document_url")
+
+  /**
+   * Кто фактически заполнил форму.
+   *
+   * Отличается от `employeeNickname`: тот сотрудник вписывает сам и может
+   * указать чужой ник, оформляя заявку за другого. Discord-идентификатор
+   * подделать нельзя — он берётся из самого взаимодействия, и по нему
+   * всегда видно, чьими руками заявка заведена.
+   */
+  submittedByDiscordId String? @map("submitted_by_discord_id")
+  submittedByUsername  String? @map("submitted_by_username")
+
+  interactionId String @map("interaction_id")
+
+  discordChannelId String? @map("discord_channel_id")
+  discordThreadId  String? @map("discord_thread_id")
+  discordMessageId String? @map("discord_message_id")
+
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  server     Server               @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  member     ServerMember         @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  operations FinancialOperation[]
+
+  @@unique([serverId, interactionId])
+  @@index([serverId, createdAt])
+  @@index([memberId, createdAt])
+  @@map("legal_rehabilitations")
+  @@schema("moderation")
+}
+
+model Parole {
+  id       String @id @default(uuid()) @db.Uuid
+  serverId String @map("server_id") @db.Uuid
+
+  memberId         String @map("member_id") @db.Uuid
+  employeeNickname String @map("employee_nickname")
+
+  subjectNickname String @map("subject_nickname")
+  subjectPassport String? @map("subject_passport")
+  articles        String
+
+  amount   Decimal @db.Decimal(14, 2)
+  currency String  @default("USD")
+
+  evidenceText        String? @map("evidence_text")
+  evidenceAttachments Json    @default("[]") @map("evidence_attachments")
+
+  documentUrl String? @map("document_url")
+
+  /**
+   * Кто фактически заполнил форму.
+   *
+   * Отличается от `employeeNickname`: тот сотрудник вписывает сам и может
+   * указать чужой ник, оформляя заявку за другого. Discord-идентификатор
+   * подделать нельзя — он берётся из самого взаимодействия, и по нему
+   * всегда видно, чьими руками заявка заведена.
+   */
+  submittedByDiscordId String? @map("submitted_by_discord_id")
+  submittedByUsername  String? @map("submitted_by_username")
+
+  interactionId String @map("interaction_id")
+
+  discordChannelId String? @map("discord_channel_id")
+  discordThreadId  String? @map("discord_thread_id")
+  discordMessageId String? @map("discord_message_id")
+
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  server     Server               @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  member     ServerMember         @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  operations FinancialOperation[]
+
+  @@unique([serverId, interactionId])
+  @@index([serverId, createdAt])
+  @@index([memberId, createdAt])
+  @@map("paroles")
+  @@schema("moderation")
+}
+
+// Цена услуги.
+model ServicePrice {
+  id       String @id @default(uuid()) @db.Uuid
+  serverId String @map("server_id") @db.Uuid
+
+  key   String
+  name  String
+  price Decimal @db.Decimal(14, 2)
+  currency String @default("USD")
+  isActive Boolean @default(true) @map("is_active")
+
+  effectiveFrom DateTime  @default(now()) @map("effective_from")
+  effectiveTo   DateTime? @map("effective_to")
+
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  server    Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  createdBy User?  @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([serverId, key, effectiveFrom])
+  @@map("service_prices")
+  @@schema("payments")
+}
+
+// Выдача премий.
+model BonusPayout {
+  id       String @id @default(uuid()) @db.Uuid
+  serverId String @map("server_id") @db.Uuid
+
+  fundAmount Decimal @map("fund_amount") @db.Decimal(14, 2)
+  // Остаток фонда, перенесённый на следующую неделю.
+  carryOutAmount Decimal @default(0) @map("carry_out_amount") @db.Decimal(14, 2)
+  // Часть фонда, взятая из перенесённых остатков прошлых недель.
+  carryInAmount  Decimal @default(0) @map("carry_in_amount") @db.Decimal(14, 2)
+  currency   String  @default("USD")
+  comment    String?
+  periodFrom DateTime? @map("period_from")
+  periodTo   DateTime? @map("period_to")
+
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  unpublishedAt DateTime? @map("unpublished_at")
+
+  server    Server             @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  createdBy User               @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  shares    BonusShare[]
+  operations FinancialOperation[]
+
+  @@index([serverId, createdAt])
+  @@map("bonus_payouts")
+  @@schema("payments")
+}
+
+model BonusShare {
+  id       String  @id @default(uuid()) @db.Uuid
+  payoutId String  @map("payout_id") @db.Uuid
+  memberId String  @map("member_id") @db.Uuid
+  amount   Decimal @db.Decimal(14, 2)
+  comment  String?
+
+  /**
+   * Снимок данных получателя на момент выдачи.
+   *
+   * Список на премии — документ: он должен читаться одинаково и сегодня,
+   * и через год. Сотрудник за это время сменит должность, ник или вовсе
+   * уйдёт из состава, и подстановка «как сейчас» переписала бы уже
+   * подписанный список задним числом.
+   */
+  memberNickname String? @map("member_nickname")
+  memberPassport String? @map("member_passport")
+  positionName   String? @map("position_name")
+
+  issuedAt   DateTime? @map("issued_at")
+  issuedById String?   @map("issued_by_id") @db.Uuid
+
+  payout   BonusPayout  @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  member   ServerMember @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  issuedBy User?        @relation(fields: [issuedById], references: [id], onDelete: SetNull)
+
+  @@unique([payoutId, memberId])
+  @@index([memberId])
+  @@map("bonus_shares")
+  @@schema("payments")
+}
+
+// Настройки экономики.
+model EconomySettings {
+  serverId String @id @map("server_id") @db.Uuid
+
+  organizationPercent Decimal @default(20) @map("organization_percent") @db.Decimal(5, 2)
+  currency            String  @default("USD")
+
+  rehabilitationChannelId String? @map("rehabilitation_channel_id")
+  rehabilitationForumId   String? @map("rehabilitation_forum_id")
+  paroleChannelId         String? @map("parole_channel_id")
+  paroleForumId           String? @map("parole_forum_id")
+
+  /**
+   * Ветка, в которую публикуются ВСЕ заявки этого вида ( §3).
+   *
+   * Ветка на каждую заявку превращала форум в ленту из сотен тем по одному
+   * сообщению: искать в ней невозможно, а уведомления о новых темах
+   * приходят всем подписчикам форума. Одна ветка — один список.
+   */
+  rehabilitationThreadId  String? @map("rehabilitation_thread_id")
+  paroleThreadId          String? @map("parole_thread_id")
+
+  /**
+   * Веса KPI ( §23): нагрузка, качество принятия решений, своевременность.
+   *
+   * Сумма должна равняться единице. Хранятся как заданы, а нормализуются
+   * при расчёте: запретить сохранение «0.3 / 0.4 / 0.2» можно, но тогда
+   * настройка с суммой 0.9 после любой миграции сделает KPI несчитаемым.
+   */
+  kpiWeightLoad     Decimal @default(0.30) @map("kpi_weight_load") @db.Decimal(4, 3)
+  kpiWeightAccept   Decimal @default(0.40) @map("kpi_weight_accept") @db.Decimal(4, 3)
+  kpiWeightTime     Decimal @default(0.30) @map("kpi_weight_time") @db.Decimal(4, 3)
+  kpiNormDays       Int     @default(60) @map("kpi_norm_days")
+
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  server    Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  updatedBy User?  @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("economy_settings")
+  @@schema("payments")
+}
+
+// Объекты бота в Discord.
+model DiscordArtifact {
+  id        String   @id @default(uuid()) @db.Uuid
+  serverId  String   @map("server_id") @db.Uuid
+  kind      String
+  slot      String
+  label     String
+  caseId    String?  @map("case_id") @db.Uuid
+  entityId  String?  @map("entity_id")
+  channelId String   @map("channel_id")
+  parentChannelId String? @map("parent_channel_id")
+  messageId String?  @map("message_id")
+  threadId  String?  @map("thread_id")
+  body      Json     @default("{}")
+  state     String   @default("ACTIVE")
+  checkedAt DateTime? @map("checked_at")
+  restoredFromId String? @map("restored_from_id") @db.Uuid
+  supersededAt DateTime? @map("superseded_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, createdAt])
+  @@index([serverId, slot])
+  @@index([caseId])
+  @@index([messageId])
+  @@map("discord_artifacts")
+  @@schema("discord")
+}
+
+// Форма: вопросы собирает руководство, ответы уходят в Discord.
+model Form {
+  id        String   @id @default(uuid()) @db.Uuid
+  serverId  String   @map("server_id") @db.Uuid
+  title     String
+  // Адрес публичной страницы: /f/<slug>.
+  slug      String   @unique
+  // Вопросы и информационные блоки по порядку.
+  fields    Json     @default("[]")
+  // Сообщение в канал и публикация в форуме: через бота (канал) или вебхук.
+  notifyChannelId  String? @map("notify_channel_id")
+  notifyWebhookUrl String? @map("notify_webhook_url")
+  notifyText       String? @map("notify_text")
+  notifyMentions   Json    @default("[]") @map("notify_mentions")
+  forumChannelId   String? @map("forum_channel_id")
+  forumWebhookUrl  String? @map("forum_webhook_url")
+  forumText        String? @map("forum_text")
+  forumMentions    Json    @default("[]") @map("forum_mentions")
+  // Заполнение без входа через Discord.
+  allowAnonymous    Boolean  @default(false) @map("allow_anonymous")
+  blockedDiscordIds String[] @default([]) @map("blocked_discord_ids")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  server    Server         @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  responses FormResponse[]
+  uploads   FormUpload[]
+
+  @@index([serverId, createdAt])
+  @@map("forms")
+  @@schema("servers")
+}
+
+// Ответ на форму.
+model FormResponse {
+  id       String  @id @default(uuid()) @db.Uuid
+  formId   String  @map("form_id") @db.Uuid
+  userId   String? @map("user_id") @db.Uuid
+  // Снимок автора на момент отправки: профиль в Discord потом меняется.
+  authorDiscordId String? @map("author_discord_id")
+  authorName      String? @map("author_name")
+  // Снимок вопросов вместе с ответами: форму после этого могут переделать.
+  answers  Json    @default("[]")
+  // Доставка в Discord: NONE, PENDING, SENT или FAILED, подробности по целям — в delivery.
+  deliveryStatus String @default("NONE") @map("delivery_status")
+  delivery       Json   @default("{}")
+  ipAddress String?  @map("ip_address")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  form    Form         @relation(fields: [formId], references: [id], onDelete: Cascade)
+  user    User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  uploads FormUpload[]
+
+  @@index([formId, createdAt])
+  @@map("form_responses")
+  @@schema("servers")
+}
+
+// Изображение из ответа. Без ответа — загружено, но форму не отправили.
+model FormUpload {
+  id         String   @id @default(uuid()) @db.Uuid
+  formId     String   @map("form_id") @db.Uuid
+  responseId String?  @map("response_id") @db.Uuid
+  mimeType   String   @map("mime_type")
+  size       Int
+  bytes      Bytes
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  form     Form          @relation(fields: [formId], references: [id], onDelete: Cascade)
+  response FormResponse? @relation(fields: [responseId], references: [id], onDelete: Cascade)
+
+  @@index([responseId])
+  @@index([formId, createdAt])
+  @@map("form_uploads")
+  @@schema("servers")
+}
+
+// Глобальные настройки.
+model AppSetting {
+  key         String   @id
+  value       Json     @default("{}")
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+  @@schema("admin")
+}
+
+// Сайт.
+
+
+model Profile {
+  userId         String    @id
+  position       String    @default("")
+  documentStyle  String    @default("SUPREME")
+  signatureImage String?
+  honorable      Boolean   @default(false)
+  honorableSeal  String?
+  signerName     String?
+  signerPosition String?
+  lastSeenAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@schema("site")
+}
+
+model Template {
+  id           String     @id @default(uuid())
+  seq          Int        @unique @default(autoincrement())
+  name         String
+  description  String     @default("")
+  documentType String     @default("Решение суда")
+  style        String     @default("SUPREME")
+  content      String
+  posX         Float?
+  posY         Float?
+  createdById  String?
+  updatedById  String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  documents    Document[]
+  nodes        FlowNode[]
+  bookmarks    Bookmark[]
+
+  @@schema("site")
+}
+
+// Свой шаблон листа: расположение элементов поверх встроенного оформления (base).
+model SheetDesign {
+  id          String   @id @default(uuid())
+  seq         Int      @unique @default(autoincrement())
+  name        String
+  base        String   @default("SUPREME")
+  layout      String
+  createdById String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@schema("site")
+}
+
+// Узел документооборота.
+model FlowNode {
+  id         String     @id @default(uuid())
+  parentId   String?
+  parent     FlowNode?  @relation("FlowTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children   FlowNode[] @relation("FlowTree")
+  outgoing   FlowEdge[] @relation("FlowEdgeSource")
+  incoming   FlowEdge[] @relation("FlowEdgeTarget")
+  kind       String     @default("GROUP")
+  title      String
+  color      String?
+  templateId String?
+  template   Template?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  sortOrder  Int        @default(0)
+  posX       Float?
+  posY       Float?
+  // Заметка: ширина и выравнивание текста (left, center, right, justify).
+  width      Int?
+  textAlign  String?
+  copyEnabled Boolean @default(false)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@index([parentId])
+  @@schema("site")
+}
+
+// Связь узлов.
+model FlowEdge {
+  id        String   @id @default(uuid())
+  sourceId     String
+  source       FlowNode @relation("FlowEdgeSource", fields: [sourceId], references: [id], onDelete: Cascade)
+  sourceHandle String?
+  targetId     String
+  target       FlowNode @relation("FlowEdgeTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  targetHandle String?
+  createdAt    DateTime @default(now())
+
+  @@unique([sourceId, sourceHandle, targetId, targetHandle])
+  @@index([targetId])
+  @@schema("site")
+}
+
+// Закладка.
+model Bookmark {
+  id         String    @id @default(uuid())
+  userId     String
+  templateId String?
+  template   Template? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  title      String
+  style      String    @default("SUPREME")
+  content    String
+  documentId String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([userId, templateId])
+  @@schema("site")
+}
+
+model Document {
+  id               String            @id @default(cuid())
+  seq              Int               @unique @default(autoincrement())
+  serverId         String?
+  title            String
+  documentType     String
+  content          String?
+  style            String            @default("SUPREME")
+  // Устарело, не используется.
+  status           String            @default("DRAFT")
+  approvalStatus   String            @default("PENDING")
+  version          Int               @default(1)
+  ownerId          String
+  ownerName        String            @default("")
+  caseId           String?
+  caseTitle        String?
+  templateId       String?
+  template         Template?         @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  reviewedBy       String?
+  reviewedAt       DateTime?
+  rejectionReason  String?
+  approvedAt       DateTime?
+  deletedAt        DateTime?
+  locked           Boolean           @default(false)
+  documentNumber   String?           @unique
+  documentCode     String?
+  shortCode        String?           @unique
+  verificationCode String?           @unique
+  filedAt          DateTime?
+  filedBy          String?
+  voidedAt         DateTime?
+  voidReason       String?
+  confidential     Boolean           @default(false)
+  history          DocumentHistory[]
+  signatures       Signature[]
+  revisions        DocumentRevision[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([ownerId])
+  @@index([caseId])
+  @@index([templateId])
+  @@index([documentCode])
+  @@schema("site")
+}
+
+// Версии акта.
+model DocumentRevision {
+  id         String   @id @default(uuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version    Int
+  title      String
+  content    String
+  style      String
+  authorId   String
+  createdAt  DateTime @default(now())
+
+  @@index([documentId, version])
+  @@schema("site")
+}
+
+model DocumentHistory {
+  id         String   @id @default(cuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  action     String
+  comment    String?
+  userId     String
+  createdAt  DateTime @default(now())
+
+  @@schema("site")
+}
+
+model Signature {
+  id              String         @id @default(uuid())
+  documentId      String
+  document        Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  name            String
+  signatureText   String         @default("")
+  position        String
+  signedAt        DateTime       @default(now())
+  imageUrl        String?
+  hash            String
+  userId          String?
+  userSignatureId String?
+  userSignature   UserSignature? @relation(fields: [userSignatureId], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now())
+
+  @@index([userId])
+  @@schema("site")
+}
+
+// Подписи сотрудников.
+model UserSignature {
+  id         String      @id @default(uuid())
+  userId     String
+  title      String      @default("")
+  mimeType   String
+  data       String
+  hash       String
+  createdAt  DateTime    @default(now())
+  deletedAt  DateTime?
+  signatures Signature[]
+
+  @@index([userId, deletedAt])
+  @@schema("site")
+}
+
+model Warrant {
+  id              String    @id @default(uuid())
+  serverId        String?
+  number          String    @unique
+  type            String
+  subject         String
+  status          String    @default("ACTIVE")
+  reason          String    @default("")
+  location        String    @default("")
+  radius          String    @default("")
+  scope           String    @default("")
+  executors       String    @default("Все силовые органы государственной власти")
+  issuerBody      String    @default("SC")
+  issuerPosition  String    @default("")
+  expiresAt       DateTime?
+  executedAt      DateTime?
+  issuedBy        String    @default("")
+  issuedById      String?
+  agency          String    @default("")
+  executedBy      String    @default("")
+  executionReport String    @default("")
+  seizedItems     String    @default("")
+  subjectOffice   String    @default("")
+  duplicateOf     String?
+  extendedUntil   DateTime?
+  caseId          String?
+  caseTitle       String?
+  issuerSignature String?
+  shortCode       String?   @unique
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([status])
+  @@schema("site")
+}
+
+model Person {
+  id        String   @id @default(uuid())
+  name      String
+  aka       String   @default("")
+  photo     String?
+  office    String   @default("")
+  immune    Boolean  @default(false)
+  note      String   @default("")
+  passport  String   @default("")
+  discordUserId String?
+  discordName   String @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Уникальность имени в миграции.
+  @@index([name])
+  @@index([passport])
+  @@index([discordUserId])
+  @@schema("site")
+}
+
+model CaseNote {
+  id        String   @id @default(uuid())
+  caseId    String
+  authorId  String
+  author    String
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([caseId])
+  @@schema("site")
+}
+
+model EvidenceItem {
+  id        String   @id @default(uuid())
+  caseId    String
+  exhibit   String
+  title     String
+  note      String   @default("")
+  link      String   @default("")
+  heldBy    String   @default("Канцелярия")
+  status    String   @default("На хранении")
+  createdAt DateTime @default(now())
+
+  @@unique([caseId, exhibit])
+  @@index([caseId])
+  @@schema("site")
+}
+
+model Motion {
+  id         String   @id @default(uuid())
+  caseId     String
+  title      String
+  body       String
+  author     String
+  authorId   String?
+  status     String   @default("FILED")
+  resolution String   @default("")
+  decidedBy  String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([caseId])
+  @@schema("site")
+}
+
+// Участники дела.
+model CaseParty {
+  id            String   @id @default(uuid())
+  caseId        String
+  role          String   @default("OTHER")
+  name          String
+  passport      String   @default("")
+  position      String   @default("")
+  userId        String?
+  discordUserId String?
+  discordName   String   @default("")
+  note          String   @default("")
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([caseId])
+  @@schema("site")
+}
+
+model CaseBoard {
+  caseId            String   @id
+  presidingUserId   String?
+  presidingName     String   @default("")
+  presidingPosition String   @default("")
+  updatedAt         DateTime @updatedAt
+
+  @@schema("site")
+}
+
+model Setting {
+  id        String   @id @default("main")
+  courtName String   @default("ВЕРХОВНЫЙ СУД ШТАТА")
+  stateName String   @default("ШТАТ САН-АНДРЕАС")
+  updatedAt DateTime @updatedAt
+
+  @@schema("site")
+}
+
+// Загруженные картинки.
+model UploadedImage {
+  id        String   @id @default(uuid())
+  dir       String
+  name      String
+  userId    String?
+  mimeType  String
+  bytes     Bytes
+  createdAt DateTime @default(now())
+
+  @@unique([dir, name])
+  @@schema("site")
+}
+
+// Листы документов.
+model RenderedImage {
+  id         String   @id
+  entityType String
+  entityId   String
+  version    Int
+  page       Int
+  width      Int
+  height     Int
+  bytes      Bytes
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId, version, page], map: "RenderedImage_entity_idx")
+  @@schema("site")
+}
+
+// Очередь отправки листов.
+model RenderFeed {
+  id            String    @id
+  entityType    String
+  entityId      String
+  version       Int
+  shortCode     String
+  userName      String    @default("")
+  userDiscordId String?
+  imageIds      String[]  @default([])
+  status        String    @default("PENDING")
+  attempts      Int       @default(0)
+  lastError     String?
+  nextAttemptAt DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  sentAt        DateTime?
+
+  @@index([status, nextAttemptAt], map: "RenderFeed_pending_idx")
+  @@schema("site")
+}
